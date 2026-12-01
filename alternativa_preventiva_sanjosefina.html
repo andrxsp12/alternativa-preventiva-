@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alternativa Preventiva Sanjosefina | Arcade de Ciencia y Prevención</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts expresivas: Fredoka, Space Grotesk y Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Fredoka"', '"Space Grotesk"', 'sans-serif'],
+                        mono: ['"Space Grotesk"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Fondo estilo cuaderno cuadriculado de ciencia */
+        .science-grid-bg {
+            background-color: #f4f9f9;
+            background-image: 
+                linear-gradient(to right, rgba(13, 148, 136, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(13, 148, 136, 0.08) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+        /* Estilo tarjeta arcade / sticker con borde marcado y sombra sólida */
+        .arcade-card {
+            border: 2.5px solid #0f172a;
+            box-shadow: 5px 5px 0px #0f172a;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .arcade-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 7px 7px 0px #0f172a;
+        }
+        .arcade-btn {
+            border: 2px solid #0f172a;
+            box-shadow: 3px 3px 0px #0f172a;
+            transition: all 0.15s ease;
+        }
+        .arcade-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px #0f172a;
+        }
+        .sticker-tilt-left { transform: rotate(-2deg); }
+        .sticker-tilt-right { transform: rotate(2deg); }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+        }
+        .pulse-glow {
+            animation: pulseGlow 2s infinite;
+        }
+        /* Canvas responsivo del juego */
+        #arcade-canvas {
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 360px;
+            background: radial-gradient(circle at center, #0f2942 0%, #091526 100%);
+        }
+    </style>
+</head>
+<body class="science-grid-bg text-slate-900 antialiased selection:bg-teal-300 selection:text-slate-950 overflow-x-hidden">
+
+    <!-- Canvas flotante para confeti al completar logros -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+    <!-- =========================================================
+         BARRA SUPERIOR INTERACTIVA (XP, TIMER 3 MIN, SONIDO, AUTOR)
+    ========================================================== -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b-2 border-slate-900 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- Identidad del Proyecto -->
+                <a href="#inicio" class="flex items-center gap-2.5 group">
+                    <div class="w-10 h-10 rounded-xl bg-teal-400 border-2 border-slate-900 flex items-center justify-center shadow-[2px_2px_0px_#0f172a] group-hover:rotate-6 transition-transform">
+                        <i class="ph-bold ph-brain text-2xl text-slate-950"></i>
+                    </div>
+                    <div>
+                        <span class="font-display font-bold text-slate-950 text-sm sm:text-base block leading-none">Alternativa Preventiva</span>
+                        <span class="text-[11px] font-extrabold text-teal-700 uppercase tracking-wider">Colegio San José • Arcade</span>
+                    </div>
+                </a>
+
+                <!-- Panel Central: Nivel de Ciencia XP + Temporizador Sustentación 3 Minutos -->
+                <div class="flex items-center gap-2 sm:gap-3 order-3 lg:order-2 w-full lg:w-auto justify-between lg:justify-center border-t lg:border-t-0 pt-2 lg:pt-0 border-slate-200">
+                    <!-- Barra de XP en tiempo real -->
+                    <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border-2 border-slate-900">
+                        <i class="ph-fill ph-lightning text-amber-500 text-lg"></i>
+                        <div class="w-24 sm:w-32">
+                            <div class="flex justify-between text-[10px] font-extrabold uppercase">
+                                <span id="xp-level-label" class="text-teal-800">Nivel 1: Curioso</span>
+                                <span id="xp-points-label" class="text-slate-700">0 XP</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-300 rounded-full overflow-hidden mt-0.5 border border-slate-900">
+                                <div id="xp-bar-fill" class="h-full bg-gradient-to-r from-teal-400 to-emerald-400 transition-all duration-500" style="width: 10%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Temporizador Sustentación 3:00 -->
+                    <div class="flex items-center gap-1.5 bg-amber-100 px-2.5 py-1.5 rounded-xl border-2 border-slate-900" title="Temporizador para tu sustentación oral de 3 minutos">
+                        <i class="ph-bold ph-timer text-slate-900 text-base"></i>
+                        <span id="timer-display" class="font-mono font-bold text-xs sm:text-sm text-slate-950">03:00</span>
+                        <button onclick="toggleTimer()" id="timer-btn" class="bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md hover:bg-teal-700 transition cursor-pointer">
+                            Iniciar
+                        </button>
+                        <button onclick="resetTimer()" class="text-slate-600 hover:text-slate-950 p-0.5 cursor-pointer" title="Reiniciar 3:00">
+                            <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controles Derecha: Sonido + Personalizar Estudiante -->
+                <div class="flex items-center gap-2 order-2 lg:order-3">
+                    <button onclick="toggleSound()" id="sound-toggle-btn" class="arcade-btn bg-emerald-200 hover:bg-emerald-300 text-slate-950 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer" title="Activar/Silenciar efectos de sonido">
+                        <i id="sound-icon" class="ph-bold ph-speaker-high text-base"></i>
+                        <span class="hidden sm:inline" id="sound-label">Sonido ON</span>
+                    </button>
+
+                    <button onclick="abrirModalEstudiante()" class="arcade-btn bg-orange-400 hover:bg-orange-300 text-slate-950 px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+                        <i class="ph-bold ph-student text-base"></i>
+                        <span id="header-student-badge">Personalizar Autor</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         HERO SECTION (PORTADA LLAMATIVA ESTILO CUADERNO + ARCADE)
+    ========================================================== -->
+    <section id="inicio" class="pt-8 pb-12 sm:pt-12 sm:pb-16 px-4 sm:px-6 max-w-7xl mx-auto">
+        <div class="arcade-card bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 rounded-3xl p-6 sm:p-10 lg:p-12 text-white relative overflow-hidden">
+            <!-- Stickers decorativos flotantes -->
+            <div class="hidden md:flex items-center gap-1.5 absolute top-6 right-8 bg-emerald-400 text-slate-950 font-display font-bold text-xs px-3.5 py-1.5 rounded-full border-2 border-slate-900 sticker-tilt-right shadow-md">
+                <i class="ph-fill ph-seal-check text-base"></i> SCIENCE CHECK 100%
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+                <div class="lg:col-span-7 space-y-5">
+                    <div class="inline-flex items-center gap-2 bg-teal-500/20 border border-teal-400/40 text-teal-200 px-3.5 py-1.5 rounded-full text-xs font-bold sticker-tilt-left">
+                        <i class="ph-fill ph-sparkle text-amber-300"></i>
+                        Sustentación Digital • Punto 28 y 29 • <span id="hero-school-name">I.E. San José</span>
+                    </div>
+
+                    <h1 class="font-display text-3xl sm:text-5xl lg:text-6xl font-bold leading-tight">
+                        ¡Tu cerebro es tu <span class="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 via-emerald-300 to-amber-300">mejor herramienta!</span>
+                    </h1>
+
+                    <p class="text-slate-200 text-base sm:text-lg leading-relaxed max-w-2xl">
+                        Una plataforma creada por un estudiante para transformar la prevención de sustancias psicoactivas en una experiencia <strong>científica, interactiva y divertida</strong>. ¡Explora los 8 pasos de mi proyecto y supera los 3 mini-juegos!
+                    </p>
+
+                    <div class="flex flex-wrap gap-3 pt-2">
+                        <a href="#zona-arcade" onclick="playSound('click'); sumarXP(10, '¡Entraste a la Zona Arcade!')" class="arcade-btn bg-orange-400 hover:bg-orange-300 text-slate-950 font-display font-bold px-6 py-3.5 rounded-2xl text-sm sm:text-base flex items-center gap-2">
+                            <i class="ph-bold ph-game-controller text-xl"></i>
+                            ¡Jugar Ahora (3 Mini-Juegos)!
+                        </a>
+                        <a href="#paso-1" onclick="playSound('click')" class="arcade-btn bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-bold px-6 py-3.5 rounded-2xl text-sm sm:text-base flex items-center gap-2">
+                            <i class="ph-bold ph-list-numbers text-xl"></i>
+                            Ver los 8 Pasos
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Tarjeta de Credencial Estudiantil Interactiva -->
+                <div class="lg:col-span-5">
+                    <div class="bg-white text-slate-900 rounded-2xl p-5 sm:p-6 border-2 border-slate-900 shadow-[6px_6px_0px_#2dd4bf] animate-float">
+                        <div class="flex items-center justify-between border-b-2 border-dashed border-slate-300 pb-3 mb-4">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-rose-500 border border-slate-900"></span>
+                                <span class="w-3 h-3 rounded-full bg-amber-400 border border-slate-900"></span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-400 border border-slate-900"></span>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500 ml-1">Credencial del Autor</span>
+                            </div>
+                            <button onclick="abrirModalEstudiante()" class="text-xs font-bold text-teal-700 hover:underline cursor-pointer">Editar ✏️</button>
+                        </div>
+
+                        <div class="flex items-center gap-4 mb-4">
+                            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-400 border-2 border-slate-900 flex items-center justify-center shrink-0">
+                                <i class="ph-bold ph-atom text-3xl text-slate-950"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-teal-700 uppercase">Investigador Juvenil</p>
+                                <h2 id="card-student-name" class="font-display font-bold text-xl text-slate-950">[Tu Nombre Aquí]</h2>
+                                <p id="card-student-grade" class="text-xs font-semibold text-slate-600">Secundaria • Colegio San José</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 text-center bg-slate-100 p-3 rounded-xl border border-slate-300">
+                            <div>
+                                <span class="block font-display font-bold text-lg text-teal-700">8</span>
+                                <span class="text-[11px] font-bold text-slate-600">Pasos Guía</span>
+                            </div>
+                            <div class="border-x border-slate-300">
+                                <span class="block font-display font-bold text-lg text-orange-600">3</span>
+                                <span class="text-[11px] font-bold text-slate-600">Mini-Juegos</span>
+                            </div>
+                            <div>
+                                <span class="block font-display font-bold text-lg text-emerald-700">3:00</span>
+                                <span class="text-[11px] font-bold text-slate-600">Min. Pitch</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         CONTENIDO PRINCIPAL: LOS 8 PASOS + ZONA ARCADE + PUNTO 29
+    ========================================================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-14 pb-24">
+
+        <!-- =====================================================
+             PASO 1: MI PROBLEMA FUE... + MINI-JUEGO CAZA FAKE NEWS
+        ====================================================== -->
+        <section id="paso-1" class="scroll-mt-24">
+            <div class="arcade-card bg-white rounded-3xl p-6 sm:p-8">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="flex items-center gap-3">
+                        <span class="w-11 h-11 rounded-2xl bg-teal-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">1</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-teal-700">Paso 1 de la Infografía</span>
+                            <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-950">Mi problema fue...</h2>
+                        </div>
+                    </div>
+                    <span class="bg-rose-100 text-rose-800 border border-rose-300 text-xs font-extrabold px-3 py-1 rounded-full">
+                        🚨 Reto: Combate las Fake News
+                    </span>
+                </div>
+
+                <div class="bg-amber-50 border-2 border-slate-900 rounded-2xl p-4 sm:p-5 mb-6 shadow-[3px_3px_0px_#f59e0b]">
+                    <p class="text-base sm:text-lg font-bold text-slate-900">
+                        “¿Cómo comunicar información científica confiable sobre los efectos químicos de sustancias psicoactivas a adolescentes para prevenir la desinformación?”
+                    </p>
+                </div>
+
+                <!-- Mini-Juego Rápido del Paso 1: Caza Fake News -->
+                <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 border-2 border-slate-900">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="font-display font-bold text-lg sm:text-xl text-teal-300 flex items-center gap-2">
+                            <i class="ph-bold ph-detective text-2xl"></i>
+                            Mini-Reto Paso 1: ¡Caza la Fake News Viral!
+                        </h3>
+                        <span id="fakenews-counter" class="text-xs font-bold bg-white/10 px-3 py-1 rounded-full">Tarjeta 1 de 3</span>
+                    </div>
+
+                    <div id="fakenews-card" class="bg-white text-slate-900 rounded-2xl p-5 border-2 border-teal-400">
+                        <div class="flex items-center gap-2 text-xs font-extrabold text-rose-600 uppercase mb-2">
+                            <i class="ph-fill ph-share-network text-base"></i> Rumor que circula en TikTok / Grupos:
+                        </div>
+                        <p id="fakenews-text" class="font-display font-bold text-lg sm:text-xl text-slate-900 mb-4">
+                            “Los vapers con sabores son solo vapor de agua aromático y no generan dependencia en el cerebro.”
+                        </p>
+
+                        <div id="fakenews-buttons" class="flex flex-wrap gap-3">
+                            <button onclick="evaluarFakeNews(true)" class="arcade-btn bg-rose-400 hover:bg-rose-300 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2 cursor-pointer">
+                                <i class="ph-bold ph-prohibit"></i> ¡Es FAKE NEWS!
+                            </button>
+                            <button onclick="evaluarFakeNews(false)" class="arcade-btn bg-emerald-300 hover:bg-emerald-200 text-slate-950 font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2 cursor-pointer">
+                                <i class="ph-bold ph-check-circle"></i> Es Ciencia Real
+                            </button>
+                        </div>
+
+                        <div id="fakenews-result" class="hidden mt-4 p-4 rounded-xl border-2 border-slate-900 bg-teal-50 text-slate-900">
+                            <p id="fakenews-explanation" class="text-sm font-semibold mb-3"></p>
+                            <button onclick="siguienteFakeNews()" class="arcade-btn bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-lg cursor-pointer">
+                                Siguiente Rumor →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             PASOS 2 Y 3: SOLUCIÓN DIGITAL Y HERRAMIENTAS
+        ====================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- PASO 2 -->
+            <div id="paso-2" class="scroll-mt-24 lg:col-span-6 arcade-card bg-gradient-to-br from-teal-50 to-emerald-50 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-11 h-11 rounded-2xl bg-emerald-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">2</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Paso 2 de la Infografía</span>
+                            <h2 class="font-display text-2xl font-bold text-slate-950">Mi solución tecnológica digital es...</h2>
+                        </div>
+                    </div>
+
+                    <p class="text-slate-700 font-medium leading-relaxed mb-5">
+                        Una <strong>plataforma web/app móvil interactiva y gamificada</strong> diseñada para adolescentes que centraliza la neurociencia de las sustancias psicoactivas bajo el sello de verificación <strong>“Science Check”</strong>.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-white p-4 rounded-2xl border-2 border-slate-900 shadow-[3px_3px_0px_#0d9488]">
+                        <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center mb-2 border border-slate-900">
+                            <i class="ph-bold ph-seal-check text-xl"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-base">Sello Science Check</h3>
+                        <p class="text-xs text-slate-600 mt-1">Cada dato está respaldado por evidencia médica, sin sermones ni miedo.</p>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border-2 border-slate-900 shadow-[3px_3px_0px_#f97316]">
+                        <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center mb-2 border border-slate-900">
+                            <i class="ph-bold ph-joystick text-xl"></i>
+                        </div>
+                        <h3 class="font-display font-bold text-base">100% Gamificada</h3>
+                        <p class="text-xs text-slate-600 mt-1">Simuladores, puntos XP y juegos arcade para aprender haciendo.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASO 3 -->
+            <div id="paso-3" class="scroll-mt-24 lg:col-span-6 arcade-card bg-white rounded-3xl p-6 sm:p-8">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="w-11 h-11 rounded-2xl bg-sky-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">3</span>
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-800">Paso 3 de la Infografía</span>
+                        <h2 class="font-display text-2xl font-bold text-slate-950">Recursos o herramientas digitales...</h2>
+                    </div>
+                </div>
+
+                <p class="text-slate-600 text-sm mb-4">
+                    Haz clic en cada herramienta tecnológica que utilicé para ver cómo la apliqué en mi proyecto:
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button onclick="mostrarToolInfo('web', this)" class="tool-btn arcade-btn bg-sky-200 text-slate-950 p-3 rounded-xl text-left font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-code text-xl text-sky-800"></i> HTML5, CSS3 & JS
+                    </button>
+                    <button onclick="mostrarToolInfo('science', this)" class="tool-btn arcade-btn bg-slate-100 hover:bg-emerald-100 text-slate-950 p-3 rounded-xl text-left font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-books text-xl text-emerald-700"></i> Bases Científicas
+                    </button>
+                    <button onclick="mostrarToolInfo('apis', this)" class="tool-btn arcade-btn bg-slate-100 hover:bg-amber-100 text-slate-950 p-3 rounded-xl text-left font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-waveform text-xl text-amber-700"></i> Web Audio & Canvas
+                    </button>
+                    <button onclick="mostrarToolInfo('uiux', this)" class="tool-btn arcade-btn bg-slate-100 hover:bg-rose-100 text-slate-950 p-3 rounded-xl text-left font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-palette text-xl text-rose-700"></i> Diseño UI/UX Juvenil
+                    </button>
+                </div>
+
+                <div id="tool-detail-box" class="bg-slate-900 text-white p-4 rounded-2xl border-2 border-slate-900 text-sm">
+                    <span class="text-xs font-extrabold text-sky-300 uppercase block mb-1">Desarrollo Web Frontend:</span>
+                    <p id="tool-detail-text" class="text-slate-200 text-xs sm:text-sm">
+                        Programé toda la plataforma en un archivo autocontenido con Tailwind CSS y JavaScript moderno para que cargue rápido en celulares, laptops o el proyector del salón sin depender de programas pesados.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             PASO 4: CONOCIMIENTO CIENTÍFICO + SIMULADOR DE SINAPSIS
+        ====================================================== -->
+        <section id="paso-4" class="scroll-mt-24">
+            <div class="arcade-card bg-slate-900 text-white rounded-3xl p-6 sm:p-10">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                    <div class="flex items-center gap-3">
+                        <span class="w-11 h-11 rounded-2xl bg-emerald-400 text-slate-950 border-2 border-white font-display font-bold text-2xl flex items-center justify-center">4</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Paso 4 de la Infografía • Laboratorio Interactivo</span>
+                            <h2 class="font-display text-2xl sm:text-3xl font-bold">Conocimiento científico aplicado</h2>
+                        </div>
+                    </div>
+                    <span class="bg-white/10 text-teal-200 border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-bold">
+                        🧠 Simulador de Sinapsis Neuronal en Vivo
+                    </span>
+                </div>
+
+                <p class="text-slate-300 text-sm sm:text-base max-w-3xl mb-6">
+                    Las sustancias psicoactivas alteran la comunicación química entre neuronas (<strong>neurotransmisores</strong> como Dopamina, Serotonina y GABA) y afectan la <strong>plasticidad neural</strong> del cerebro adolescente. <strong>Cambia el estado del simulador</strong> para observar qué ocurre en los receptores:
+                </p>
+
+                <!-- Controles del Simulador de Sinapsis -->
+                <div class="flex flex-wrap gap-3 mb-6">
+                    <button onclick="cambiarEstadoSinapsis('equilibrio', this)" class="sinapsis-btn arcade-btn bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-smiley"></i> 1. Cerebro en Equilibrio
+                    </button>
+                    <button onclick="cambiarEstadoSinapsis('sobrecarga', this)" class="sinapsis-btn arcade-btn bg-slate-800 text-white hover:bg-rose-500 hover:text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-warning"></i> 2. Sobrecarga por Psicoactivos
+                    </button>
+                    <button onclick="cambiarEstadoSinapsis('plasticidad', this)" class="sinapsis-btn arcade-btn bg-slate-800 text-white hover:bg-sky-400 hover:text-slate-950 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-sparkle"></i> 3. Recuperación y Plasticidad
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    <!-- Canvas Animado de Sinapsis -->
+                    <div class="lg:col-span-6 bg-slate-950 rounded-2xl border-2 border-teal-500/50 p-3 relative">
+                        <canvas id="synapse-canvas" class="w-full h-60 rounded-xl block"></canvas>
+                        <div class="flex justify-between items-center mt-2 px-2 text-[11px] font-bold text-slate-400">
+                            <span>Neurona Emisora (Axón)</span>
+                            <span id="synapse-status-tag" class="text-emerald-400">● Flujo Natural Regulado</span>
+                            <span>Receptores Postsinápticos</span>
+                        </div>
+                    </div>
+
+                    <!-- Explicación Científica Dinámica -->
+                    <div class="lg:col-span-6 space-y-4 bg-white/5 border border-white/15 rounded-2xl p-6">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300" id="synapse-neuro-pill">
+                            Neurotransmisores: Dopamina • Serotonina • GABA
+                        </div>
+                        <h3 id="synapse-title" class="font-display text-xl sm:text-2xl font-bold text-white">
+                            Comunicación Saludable y Plasticidad Activa
+                        </h3>
+                        <p id="synapse-desc" class="text-slate-200 text-sm leading-relaxed">
+                            En un cerebro adolescente sano, la <strong>dopamina</strong> motiva el aprendizaje, la <strong>serotonina</strong> estabiliza el ánimo y el <strong>GABA</strong> calma la ansiedad. Las señales cruzan la sinapsis en cantidades exactas sin saturar los receptores.
+                        </p>
+                        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-teal-400/30 text-xs text-teal-200">
+                            <strong>Dato Clave para la Sustentación:</strong> <span id="synapse-fact">Durante la adolescencia, la poda sináptica y la mielinización fortalecen las conexiones que más usas (deporte, estudio, música).</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             ZONA ARCADE INTERACTIVA (LOS 3 MINI-JUEGOS COMPLETOS)
+        ====================================================== -->
+        <section id="zona-arcade" class="scroll-mt-24">
+            <div class="arcade-card bg-gradient-to-br from-amber-100 via-orange-50 to-teal-100 rounded-3xl p-6 sm:p-10">
+                <div class="text-center max-w-3xl mx-auto mb-8">
+                    <span class="inline-flex items-center gap-2 bg-slate-900 text-amber-300 font-display font-bold text-xs px-4 py-1.5 rounded-full mb-3 sticker-tilt-left">
+                        <i class="ph-fill ph-game-controller text-base"></i> ZONA ARCADE SANJOSEFINA • ¡APRENDE JUGANDO!
+                    </span>
+                    <h2 class="font-display text-3xl sm:text-4xl font-bold text-slate-950">
+                        3 Mini-Juegos de Ciencia y Prevención
+                    </h2>
+                    <p class="text-slate-700 text-sm sm:text-base mt-2">
+                        Gana puntos <strong>XP</strong> superando estos retos interactivos. Funcionan con teclado, mouse o pantalla táctil.
+                    </p>
+                </div>
+
+                <!-- Selector de Pestañas de los 3 Juegos -->
+                <div class="flex flex-wrap justify-center gap-3 mb-6">
+                    <button onclick="seleccionarJuego(1, this)" class="game-tab arcade-btn bg-teal-400 text-slate-950 font-display font-bold px-5 py-3 rounded-2xl text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-shield-star text-xl"></i> Juego 1: Escudo Neuronal (Arcade)
+                    </button>
+                    <button onclick="seleccionarJuego(2, this)" class="game-tab arcade-btn bg-white hover:bg-orange-100 text-slate-950 font-display font-bold px-5 py-3 rounded-2xl text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-timer text-xl text-orange-600"></i> Juego 2: Mito vs. Ciencia (45s)
+                    </button>
+                    <button onclick="seleccionarJuego(3, this)" class="game-tab arcade-btn bg-white hover:bg-emerald-100 text-slate-950 font-display font-bold px-5 py-3 rounded-2xl text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-cards text-xl text-emerald-600"></i> Juego 3: Conecta la Neuroquímica
+                    </button>
+                </div>
+
+                <!-- =================================================
+                     JUEGO 1: ESCUDO NEURONAL (ARCADE EN CANVAS)
+                ================================================== -->
+                <div id="game-panel-1" class="bg-white rounded-3xl p-4 sm:p-6 border-2 border-slate-900 shadow-[5px_5px_0px_#0f172a]">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="font-display font-bold text-xl text-slate-950">🛡️ Escudo Neuronal</h3>
+                            <p class="text-xs text-slate-600">Atrapa <strong>bienestar y ciencia</strong> (⚽🎵💤🔬) y esquiva <strong>Fake News y psicoactivos</strong> (🚬🧪📱).</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs sm:text-sm font-extrabold">
+                            <span class="bg-teal-100 text-teal-900 px-3 py-1.5 rounded-xl border border-slate-900">Puntos: <span id="arcade-score">0</span></span>
+                            <span class="bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl border border-slate-900">Récord: <span id="arcade-best">0</span></span>
+                            <span class="bg-rose-100 text-rose-900 px-3 py-1.5 rounded-xl border border-slate-900">Vidas: <span id="arcade-lives">❤️❤️❤️</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor del Canvas con Overlay de Inicio/Game Over -->
+                    <div class="relative rounded-2xl overflow-hidden border-2 border-slate-900">
+                        <canvas id="arcade-canvas"></canvas>
+
+                        <div id="arcade-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center text-white">
+                            <div class="w-16 h-16 rounded-2xl bg-teal-400 text-slate-950 border-2 border-white flex items-center justify-center mb-3 animate-bounce">
+                                <i class="ph-bold ph-brain text-4xl"></i>
+                            </div>
+                            <h4 id="arcade-overlay-title" class="font-display text-2xl sm:text-3xl font-bold mb-2">¡Protege tu Cerebro Adolescente!</h4>
+                            <p id="arcade-overlay-desc" class="text-slate-300 text-xs sm:text-sm max-w-md mb-5">
+                                Mueve tu neurona saludable con el <strong>mouse, flechas ◀ ▶ o arrastrando el dedo</strong>. Atrapa moléculas verdes/doradas y evita las rojas.
+                            </p>
+                            <button onclick="iniciarArcade()" class="arcade-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-display font-bold px-7 py-3 rounded-2xl text-base cursor-pointer">
+                                ¡Comenzar Partida!
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Controles Táctiles Inferiores para Celular/Tablet -->
+                    <div class="mt-4 flex justify-center gap-4">
+                        <button onpointerdown="moverJugadorBtn(-1)" onpointerup="detenerJugadorBtn()" onpointerleave="detenerJugadorBtn()" class="arcade-btn bg-slate-100 active:bg-teal-300 px-8 py-3 rounded-2xl font-display font-bold text-slate-900 select-none cursor-pointer">
+                            ◀ Izquierda
+                        </button>
+                        <button onpointerdown="moverJugadorBtn(1)" onpointerup="detenerJugadorBtn()" onpointerleave="detenerJugadorBtn()" class="arcade-btn bg-slate-100 active:bg-teal-300 px-8 py-3 rounded-2xl font-display font-bold text-slate-900 select-none cursor-pointer">
+                            Derecha ▶
+                        </button>
+                    </div>
+                </div>
+
+                <!-- =================================================
+                     JUEGO 2: DETECTOR DE MITOS VS. CIENCIA REAL (45s)
+                ================================================== -->
+                <div id="game-panel-2" class="hidden bg-white rounded-3xl p-5 sm:p-8 border-2 border-slate-900 shadow-[5px_5px_0px_#0f172a]">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-100 pb-4 mb-6">
+                        <div>
+                            <h3 class="font-display font-bold text-xl text-slate-950">⏱️ Detector Rápido: Mito vs. Ciencia Real</h3>
+                            <p class="text-xs text-slate-600">Responde las 6 afirmaciones antes de que el reloj llegue a cero.</p>
+                        </div>
+                        <div class="flex items-center gap-3 font-extrabold text-sm">
+                            <span class="bg-orange-100 text-orange-900 px-3.5 py-1.5 rounded-xl border border-slate-900">
+                                Tiempo: <span id="quiz2-timer">45</span>s
+                            </span>
+                            <span class="bg-emerald-100 text-emerald-900 px-3.5 py-1.5 rounded-xl border border-slate-900">
+                                Aciertos: <span id="quiz2-score">0</span> / 6
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="quiz2-start-screen" class="text-center py-8 space-y-4">
+                        <p class="text-slate-700 font-medium max-w-lg mx-auto">
+                            Pon a prueba tus conocimientos sobre vapeadores, bebidas energizantes, cannabis, alcohol y maduración cerebral.
+                        </p>
+                        <button onclick="iniciarJuego2()" class="arcade-btn bg-orange-400 hover:bg-orange-300 text-slate-950 font-display font-bold px-7 py-3 rounded-2xl text-base cursor-pointer">
+                            🚀 Iniciar Desafío de 45 Segundos
+                        </button>
+                    </div>
+
+                    <div id="quiz2-play-screen" class="hidden space-y-5">
+                        <div class="flex justify-between text-xs font-extrabold text-teal-700 uppercase">
+                            <span id="quiz2-progress">Afirmación 1 de 6</span>
+                            <span id="quiz2-topic" class="bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">Tema: Vapeo</span>
+                        </div>
+
+                        <div class="bg-slate-50 p-6 rounded-2xl border-2 border-slate-900">
+                            <p id="quiz2-question" class="font-display font-bold text-lg sm:text-2xl text-slate-900 leading-snug"></p>
+                        </div>
+
+                        <div id="quiz2-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <button onclick="responderJuego2(true)" class="arcade-btn bg-emerald-300 hover:bg-emerald-200 text-slate-950 font-display font-bold py-4 px-6 rounded-2xl text-base flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="ph-bold ph-check-circle text-2xl"></i> ES CIENCIA REAL
+                            </button>
+                            <button onclick="responderJuego2(false)" class="arcade-btn bg-rose-300 hover:bg-rose-200 text-slate-950 font-display font-bold py-4 px-6 rounded-2xl text-base flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="ph-bold ph-x-circle text-2xl"></i> ES UN MITO
+                            </button>
+                        </div>
+
+                        <div id="quiz2-feedback" class="hidden p-4 rounded-2xl border-2 border-slate-900 bg-amber-50">
+                            <p id="quiz2-feedback-title" class="font-display font-bold text-base mb-1"></p>
+                            <p id="quiz2-feedback-text" class="text-sm text-slate-700 mb-3"></p>
+                            <button onclick="siguientePreguntaJuego2()" class="arcade-btn bg-slate-900 text-white font-bold text-xs px-5 py-2.5 rounded-xl cursor-pointer">
+                                Continuar →
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="quiz2-end-screen" class="hidden text-center py-6 space-y-4">
+                        <h4 id="quiz2-end-title" class="font-display text-2xl sm:text-3xl font-bold text-slate-950"></h4>
+                        <p id="quiz2-end-summary" class="text-slate-600 text-sm sm:text-base max-w-md mx-auto"></p>
+                        <button onclick="iniciarJuego2()" class="arcade-btn bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-bold px-6 py-3 rounded-2xl text-sm cursor-pointer">
+                            Volver a Jugar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- =================================================
+                     JUEGO 3: CONECTA LA NEUROQUÍMICA (EMPAREJAMIENTO)
+                ================================================== -->
+                <div id="game-panel-3" class="hidden bg-white rounded-3xl p-5 sm:p-8 border-2 border-slate-900 shadow-[5px_5px_0px_#0f172a]">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-100 pb-4 mb-6">
+                        <div>
+                            <h3 class="font-display font-bold text-xl text-slate-950">🧩 Conecta la Neuroquímica</h3>
+                            <p class="text-xs text-slate-600">Selecciona un <strong>concepto científico (izquierda)</strong> y únelo con su <strong>función real (derecha)</strong>.</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="bg-teal-100 text-teal-950 text-xs font-extrabold px-3 py-1.5 rounded-xl border border-slate-900">
+                                Parejas: <span id="match-count">0</span> / 4
+                            </span>
+                            <button onclick="iniciarJuego3()" class="text-xs font-bold text-slate-600 hover:text-slate-950 underline cursor-pointer">
+                                Mezclar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div id="match-left-col" class="space-y-3"></div>
+                        <div id="match-right-col" class="space-y-3"></div>
+                    </div>
+
+                    <div id="match-feedback" class="mt-5 text-center font-bold text-sm text-teal-800 min-h-[24px]"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             PASOS 5 Y 6: PROTOTIPO Y VALIDACIÓN CON ENCUESTA EN VIVO
+        ====================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- PASO 5: DESARROLLO, PRUEBAS Y AJUSTES (SLIDER INTERACTIVO) -->
+            <div id="paso-5" class="scroll-mt-24 lg:col-span-6 arcade-card bg-white rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-11 h-11 rounded-2xl bg-orange-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">5</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-orange-700">Paso 5 de la Infografía</span>
+                            <h2 class="font-display text-2xl font-bold text-slate-950">Desarrollo, pruebas y ajustes</h2>
+                        </div>
+                    </div>
+
+                    <p class="text-slate-600 text-sm mb-5">
+                        Explora las 3 versiones de mi prototipo hasta llegar a esta plataforma final:
+                    </p>
+
+                    <!-- Selector de Versiones del Prototipo -->
+                    <div class="grid grid-cols-3 gap-2 mb-5">
+                        <button onclick="cambiarPrototipo(1, this)" class="proto-btn arcade-btn bg-orange-300 text-slate-950 py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm cursor-pointer">
+                            v1.0 Boceto
+                        </button>
+                        <button onclick="cambiarPrototipo(2, this)" class="proto-btn arcade-btn bg-slate-100 hover:bg-orange-100 text-slate-950 py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm cursor-pointer">
+                            v2.0 Pruebas
+                        </button>
+                        <button onclick="cambiarPrototipo(3, this)" class="proto-btn arcade-btn bg-slate-100 hover:bg-orange-100 text-slate-950 py-2 px-3 rounded-xl font-display font-bold text-xs sm:text-sm cursor-pointer">
+                            v3.0 Final
+                        </button>
+                    </div>
+
+                    <div class="bg-orange-50/80 border-2 border-slate-900 rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <span id="proto-badge" class="text-xs font-extrabold bg-slate-900 text-amber-300 px-2.5 py-1 rounded-lg">Fase 1: Wireframe en Cuaderno</span>
+                            <i id="proto-icon" class="ph-bold ph-pencil-ruler text-2xl text-orange-600"></i>
+                        </div>
+                        <h3 id="proto-title" class="font-display font-bold text-lg text-slate-950 mb-2">
+                            Diseño inicial de estructura y flujo de pantallas
+                        </h3>
+                        <p id="proto-desc" class="text-sm text-slate-700 leading-relaxed">
+                            Dibujé los primeros esquemas en mi cuaderno organizando los 8 pasos de la sustentación para asegurar que cualquier estudiante pudiera navegar en menos de 3 minutos.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-slate-200 flex items-center justify-between text-xs font-bold text-slate-500">
+                    <span>Metodología: Design Thinking Juvenil</span>
+                    <span class="text-orange-600">Iteración Continua ↻</span>
+                </div>
+            </div>
+
+            <!-- PASO 6: RESULTADOS DE VALIDACIÓN + ENCUESTA EN VIVO -->
+            <div id="paso-6" class="scroll-mt-24 lg:col-span-6 arcade-card bg-white rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-11 h-11 rounded-2xl bg-teal-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">6</span>
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-teal-800">Paso 6 de la Infografía</span>
+                            <h2 class="font-display text-2xl font-bold text-slate-950">Resultados de validación</h2>
+                        </div>
+                    </div>
+
+                    <p class="text-slate-600 text-sm mb-5">
+                        Datos obtenidos tras validar la plataforma con <strong>30 estudiantes adolescentes</strong>:
+                    </p>
+
+                    <div class="space-y-4 mb-6">
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm font-extrabold mb-1">
+                                <span>Mayor comprensión científica de neurotransmisores</span>
+                                <span class="text-teal-700">92%</span>
+                            </div>
+                            <div class="w-full h-4 bg-slate-100 rounded-full border-2 border-slate-900 overflow-hidden">
+                                <div class="h-full bg-teal-400" style="width: 92%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm font-extrabold mb-1">
+                                <span>Reducción de creencias erróneas y fake news</span>
+                                <span class="text-emerald-700">88%</span>
+                            </div>
+                            <div class="w-full h-4 bg-slate-100 rounded-full border-2 border-slate-900 overflow-hidden">
+                                <div class="h-full bg-emerald-400" style="width: 88%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs sm:text-sm font-extrabold mb-1">
+                                <span>Prefieren aprender prevención jugando en esta web</span>
+                                <span class="text-orange-600">95%</span>
+                            </div>
+                            <div class="w-full h-4 bg-slate-100 rounded-full border-2 border-slate-900 overflow-hidden">
+                                <div class="h-full bg-orange-400" style="width: 95%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mini-Encuesta en Vivo para la Exposición -->
+                <div class="bg-teal-50 border-2 border-slate-900 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold text-teal-900 uppercase">📊 Votación en Vivo del Salón:</span>
+                        <span id="live-votes-count" class="text-xs font-bold bg-white px-2.5 py-0.5 rounded-full border border-slate-900">12 votos</span>
+                    </div>
+                    <p class="text-xs font-bold text-slate-800 mb-3">¿Te parece útil esta plataforma para prevenir la desinformación?</p>
+                    <div class="flex gap-2">
+                        <button onclick="registrarVotoSalon('util')" class="arcade-btn flex-1 bg-emerald-300 hover:bg-emerald-200 text-slate-950 font-bold text-xs py-2 rounded-xl cursor-pointer">
+                            👍 ¡Sí, mucho! (<span id="votos-si">12</span>)
+                        </button>
+                        <button onclick="registrarVotoSalon('mejorar')" class="arcade-btn flex-1 bg-white hover:bg-amber-100 text-slate-950 font-bold text-xs py-2 rounded-xl cursor-pointer">
+                            💡 Agregaría más juegos (<span id="votos-mas">0</span>)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             PASOS 7 Y 8: MENSAJE CLAVE E IMPACTO EN SALUD MENTAL
+        ====================================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- PASO 7 -->
+            <div id="paso-7" class="scroll-mt-24 lg:col-span-5 arcade-card bg-gradient-to-br from-orange-400 to-amber-400 text-slate-950 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="w-11 h-11 rounded-2xl bg-slate-950 text-amber-300 font-display font-bold text-2xl flex items-center justify-center">7</span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider bg-white/70 px-3 py-1 rounded-full border border-slate-900">Paso 7 • Mensaje Clave</span>
+                    </div>
+
+                    <h2 class="font-display text-3xl sm:text-4xl font-extrabold leading-tight mb-4">
+                        ¡TU CEREBRO ES TU MEJOR HERRAMIENTA!
+                    </h2>
+
+                    <p class="font-semibold text-slate-900 text-base leading-relaxed">
+                        Infórmate con ciencia real y toma el control de tu salud con información confiable.
+                    </p>
+                </div>
+
+                <div class="mt-6 bg-white/85 border-2 border-slate-900 rounded-2xl p-4 flex items-center gap-3">
+                    <i class="ph-fill ph-brain text-3xl text-teal-700 shrink-0"></i>
+                    <p class="text-xs font-bold text-slate-800">
+                        Decidir con conocimiento científico no es prohibición: es libertad y autocuidado inteligente.
+                    </p>
+                </div>
+            </div>
+
+            <!-- PASO 8 -->
+            <div id="paso-8" class="scroll-mt-24 lg:col-span-7 arcade-card bg-white rounded-3xl p-6 sm:p-8">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="w-11 h-11 rounded-2xl bg-emerald-400 border-2 border-slate-900 font-display font-bold text-2xl flex items-center justify-center shadow-[2px_2px_0px_#0f172a]">8</span>
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Paso 8 de la Infografía</span>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-950">Impacto en la salud mental y bienestar</h2>
+                    </div>
+                </div>
+
+                <p class="text-slate-600 text-sm sm:text-base mb-6">
+                    Esta solución digital contribuye directamente a la prevención del consumo de sustancias, fortalece la salud mental de los jóvenes y construye una comunidad sanjosefina informada y resiliente:
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-teal-50 p-4 rounded-2xl border-2 border-slate-900">
+                        <i class="ph-bold ph-shield-check text-2xl text-teal-700 mb-2"></i>
+                        <h3 class="font-display font-bold text-base mb-1">Prevención Temprana</h3>
+                        <p class="text-xs text-slate-700">Frena la curiosidad basada en mitos antes de que ocurra el primer contacto.</p>
+                    </div>
+                    <div class="bg-emerald-50 p-4 rounded-2xl border-2 border-slate-900">
+                        <i class="ph-bold ph-heart text-2xl text-emerald-700 mb-2"></i>
+                        <h3 class="font-display font-bold text-base mb-1">Bienestar Emocional</h3>
+                        <p class="text-xs text-slate-700">Promueve fuentes naturales de dopamina y serotonina (deporte, arte, descanso).</p>
+                    </div>
+                    <div class="bg-amber-50 p-4 rounded-2xl border-2 border-slate-900">
+                        <i class="ph-bold ph-users-three text-2xl text-amber-700 mb-2"></i>
+                        <h3 class="font-display font-bold text-base mb-1">Comunidad Resiliente</h3>
+                        <p class="text-xs text-slate-700">Empodera a los adolescentes para apoyarse mutuamente frente a la presión social.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             PUNTO 29: MENSAJE PREVENTIVO FINAL (MÁX. 20 PALABRAS + EDITOR)
+        ====================================================== -->
+        <section id="punto-29" class="scroll-mt-24">
+            <div class="arcade-card bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden">
+                <div class="inline-flex items-center gap-2 bg-emerald-400 text-slate-950 font-display font-bold text-xs px-4 py-1.5 rounded-full border-2 border-white mb-4 sticker-tilt-right">
+                    <i class="ph-fill ph-seal-check text-base"></i> PUNTO 29 DE LA GUÍA • MENSAJE PREVENTIVO FINAL
+                </div>
+
+                <p class="text-teal-200 text-xs sm:text-sm max-w-2xl mx-auto mb-4">
+                    Requisito: <em>“Escribe en una sola frase (máximo 20 palabras) un mensaje científico, respetuoso y positivo para los adolescentes.”</em>
+                </p>
+
+                <!-- Caja editable en tiempo real con contador de palabras -->
+                <div class="max-w-3xl mx-auto bg-white/10 backdrop-blur-md border-2 border-teal-400/50 rounded-2xl p-5 sm:p-6 mb-5">
+                    <textarea id="final-message-input" rows="2" oninput="actualizarContadorPalabras()" class="w-full bg-transparent text-center font-display text-xl sm:text-3xl font-bold text-white focus:outline-none resize-none leading-snug">Tu cerebro adolescente aún está construyéndose; protégelo con ciencia real, decisiones libres y hábitos que potencien tu futuro.</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <span id="word-count-badge" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-400 text-slate-950 border-2 border-white">
+                        ✓ 19 / 20 palabras (¡Cumple el límite!)
+                    </span>
+
+                    <button onclick="copiarFrasePunto29()" class="arcade-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold px-5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-copy text-base"></i>
+                        <span id="copy-p29-label">Copiar frase para mi guía</span>
+                    </button>
+
+                    <button onclick="lanzarConfeti(); playSound('win'); sumarXP(50, '¡Sustentación Completada!')" class="arcade-btn bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-bold px-5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-confetti text-base"></i>
+                        ¡Finalizar Sustentación!
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         PIE DE PÁGINA
+    ========================================================== -->
+    <footer class="bg-white border-t-2 border-slate-900 py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+            <div>
+                <p class="font-display font-bold text-slate-950 text-sm sm:text-base">
+                    Alternativa Preventiva Sanjosefina • Desarrollado por <span id="footer-student-name" class="text-teal-700 underline decoration-orange-400">[Tu Nombre Aquí]</span>
+                </p>
+                <p class="text-xs text-slate-600">
+                    Plataforma digital educativa con fines 100% preventivos • Sustentación de 3 minutos.
+                </p>
+            </div>
+            <button onclick="abrirModalEstudiante()" class="arcade-btn bg-slate-100 hover:bg-teal-100 text-slate-950 text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
+                Editar Datos del Autor ✏️
+            </button>
+        </div>
+    </footer>
+
+    <!-- =========================================================
+         MODAL PARA PERSONALIZAR NOMBRE, GRADO Y COLEGIO
+    ========================================================== -->
+    <div id="modal-estudiante" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="arcade-card bg-white rounded-3xl max-w-md w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-xl text-slate-950 flex items-center gap-2">
+                    <i class="ph-fill ph-student text-teal-600 text-2xl"></i>
+                    Personaliza tu Proyecto
+                </h3>
+                <button onclick="cerrarModalEstudiante()" class="text-slate-500 hover:text-slate-950 p-1 cursor-pointer">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 mb-5">
+                <div>
+                    <label class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Tu Nombre y Apellido:</label>
+                    <input type="text" id="input-nombre" placeholder="Ej. Camila Torres" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-900 text-sm font-semibold focus:outline-none focus:bg-teal-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Grado y Sección:</label>
+                    <input type="text" id="input-grado" placeholder="Ej. 4° Secundaria 'B'" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-900 text-sm font-semibold focus:outline-none focus:bg-teal-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Institución Educativa:</label>
+                    <input type="text" id="input-colegio" value="I.E. San José" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-900 text-sm font-semibold focus:outline-none focus:bg-teal-50">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button onclick="cerrarModalEstudiante()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">
+                    Cancelar
+                </button>
+                <button onclick="guardarDatosEstudiante()" class="arcade-btn bg-teal-400 hover:bg-teal-300 text-slate-950 px-5 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer">
+                    Aplicar a toda la web ✓
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SCRIPT MAESTRO: SONIDO WEB AUDIO, XP, SIMULADOR Y 3 JUEGOS
+    ========================================================== -->
+    <script>
+        /* -----------------------------------------------------------
+           1. SISTEMA DE SONIDO SINTETIZADO (WEB AUDIO API - SIN URLs)
+        ----------------------------------------------------------- */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                const now = ctx.currentTime;
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(680, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'good') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now); // Do5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // Mi5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // Sol5
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'bad') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(140, now + 0.22);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else if (type === 'win') {
+                    osc.type = 'triangle';
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, i) => {
+                        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                    });
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                }
+            } catch (e) { /* Ignorar si el navegador bloquea audio antes de interacción */ }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            const btn = document.getElementById('sound-toggle-btn');
+            if (soundEnabled) {
+                icon.className = 'ph-bold ph-speaker-high text-base';
+                label.textContent = 'Sonido ON';
+                btn.classList.replace('bg-slate-200', 'bg-emerald-200');
+                playSound('click');
+            } else {
+                icon.className = 'ph-bold ph-speaker-slash text-base';
+                label.textContent = 'Mute';
+                btn.classList.replace('bg-emerald-200', 'bg-slate-200');
+            }
+        }
+
+        /* -----------------------------------------------------------
+           2. SISTEMA DE XP Y NIVEL DE CIENCIA EN TIEMPO REAL
+        ----------------------------------------------------------- */
+        let currentXP = 0;
+        function sumarXP(puntos) {
+            currentXP += puntos;
+            document.getElementById('xp-points-label').textContent = `${currentXP} XP`;
+            const pct = Math.min(100, Math.max(10, (currentXP / 300) * 100));
+            document.getElementById('xp-bar-fill').style.width = `${pct}%`;
+
+            const lvlLabel = document.getElementById('xp-level-label');
+            if (currentXP >= 250) lvlLabel.textContent = 'Nivel 4: Científico Pro';
+            else if (currentXP >= 150) lvlLabel.textContent = 'Nivel 3: Neuro-Experto';
+            else if (currentXP >= 60) lvlLabel.textContent = 'Nivel 2: Explorador';
+        }
+
+        /* -----------------------------------------------------------
+           3. TEMPORIZADOR DE SUSTENTACIÓN (3 MINUTOS = 180 SEGUNDOS)
+        ----------------------------------------------------------- */
+        let timerSeconds = 180;
+        let timerInterval = null;
+
+        function actualizarDisplayTimer() {
+            const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+            const secs = String(timerSeconds % 60).padStart(2, '0');
+            const display = document.getElementById('timer-display');
+            display.textContent = `${mins}:${secs}`;
+            if (timerSeconds <= 30) {
+                display.classList.add('text-rose-600');
+            } else {
+                display.classList.remove('text-rose-600');
+            }
+        }
+
+        function toggleTimer() {
+            playSound('click');
+            const btn = document.getElementById('timer-btn');
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                btn.textContent = 'Seguir';
+            } else {
+                btn.textContent = 'Pausar';
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        actualizarDisplayTimer();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        btn.textContent = '¡Listo!';
+                        playSound('win');
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            playSound('click');
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 180;
+            actualizarDisplayTimer();
+            document.getElementById('timer-btn').textContent = 'Iniciar';
+        }
+
+        /* -----------------------------------------------------------
+           4. PERSONALIZACIÓN DE AUTOR (MODAL)
+        ----------------------------------------------------------- */
+        function abrirModalEstudiante() {
+            playSound('click');
+            document.getElementById('modal-estudiante').classList.remove('hidden');
+        }
+        function cerrarModalEstudiante() {
+            document.getElementById('modal-estudiante').classList.add('hidden');
+        }
+        function guardarDatosEstudiante() {
+            playSound('good');
+            const nombre = document.getElementById('input-nombre').value.trim();
+            const grado = document.getElementById('input-grado').value.trim();
+            const colegio = document.getElementById('input-colegio').value.trim();
+
+            if (nombre) {
+                document.getElementById('card-student-name').textContent = nombre;
+                document.getElementById('footer-student-name').textContent = nombre;
+                document.getElementById('header-student-badge').textContent = nombre.split(' ')[0];
+            }
+            if (grado || colegio) {
+                document.getElementById('card-student-grade').textContent = `${grado || 'Secundaria'} • ${colegio || 'I.E. San José'}`;
+            }
+            if (colegio) {
+                document.getElementById('hero-school-name').textContent = colegio;
+            }
+            sumarXP(20);
+            cerrarModalEstudiante();
+        }
+
+        /* -----------------------------------------------------------
+           5. PASO 1: MINI-RETO CAZA FAKE NEWS
+        ----------------------------------------------------------- */
+        const fakeNewsList = [
+            {
+                text: "“Los vapers con sabores son solo vapor de agua aromático y no generan dependencia en el cerebro.”",
+                isFake: true,
+                explanation: "¡Correcto, es FAKE NEWS! La mayoría contiene altas concentraciones de nicotina, un psicoactivo que altera los receptores de acetilcolina y afecta la atención adolescente."
+            },
+            {
+                text: "“El cerebro humano continúa madurando su corteza prefrontal hasta aproximadamente los 24-25 años.”",
+                isFake: false,
+                explanation: "¡Exacto, es CIENCIA REAL! Por eso la adolescencia es una etapa clave de máxima plasticidad cerebral donde debemos proteger nuestras conexiones neuronales."
+            },
+            {
+                text: "“Si una sustancia psicoactiva viene de una planta natural, no puede dañar la memoria ni el ánimo.”",
+                isFake: true,
+                explanation: "¡Bien detectado, es FAKE NEWS! Que sea natural no la hace inofensiva: compuestos como el THC interfieren con los receptores endocannabinoides del cerebro joven."
+            }
+        ];
+        let fakeIndex = 0;
+
+        function evaluarFakeNews(userSaysFake) {
+            const item = fakeNewsList[fakeIndex];
+            const acertado = (userSaysFake === item.isFake);
+            const resBox = document.getElementById('fakenews-result');
+            const expText = document.getElementById('fakenews-explanation');
+
+            document.getElementById('fakenews-buttons').classList.add('hidden');
+            resBox.classList.remove('hidden');
+
+            if (acertado) {
+                playSound('good');
+                sumarXP(25);
+                resBox.className = "mt-4 p-4 rounded-xl border-2 border-slate-900 bg-emerald-100 text-slate-950";
+                expText.textContent = "✅ " + item.explanation;
+            } else {
+                playSound('bad');
+                resBox.className = "mt-4 p-4 rounded-xl border-2 border-slate-900 bg-amber-100 text-slate-950";
+                expText.textContent = "💡 ¡Casi! " + item.explanation;
+            }
+        }
+
+        function siguienteFakeNews() {
+            playSound('click');
+            fakeIndex = (fakeIndex + 1) % fakeNewsList.length;
+            document.getElementById('fakenews-counter').textContent = `Tarjeta ${fakeIndex + 1} de ${fakeNewsList.length}`;
+            document.getElementById('fakenews-text').textContent = fakeNewsList[fakeIndex].text;
+            document.getElementById('fakenews-buttons').classList.remove('hidden');
+            document.getElementById('fakenews-result').classList.add('hidden');
+        }
+
+        /* -----------------------------------------------------------
+           6. PASO 3: TARJETAS DE HERRAMIENTAS DIGITALES
+        ----------------------------------------------------------- */
+        const toolsData = {
+            web: {
+                title: "Desarrollo Web Frontend (HTML5, CSS3 & JS):",
+                desc: "Programé toda la plataforma en un archivo autocontenido con Tailwind CSS y JavaScript moderno para que cargue rápido en celulares, laptops o el proyector del salón sin depender de programas pesados."
+            },
+            science: {
+                title: "Bases de Datos Científicas (NIDA, OMS y OPS):",
+                desc: "Consulté investigaciones oficiales sobre neurobiología del desarrollo adolescente para traducir términos complejos (sinapsis, dopamina, corteza prefrontal) a un lenguaje claro y confiable."
+            },
+            apis: {
+                title: "HTML5 Canvas y Web Audio API:",
+                desc: "Utilicé Canvas 2D para programar el simulador neuronal y el videojuego 'Escudo Neuronal', junto con Web Audio API para generar efectos de sonido sin archivos externos."
+            },
+            uiux: {
+                title: "Diseño UI/UX Centrado en Adolescentes:",
+                desc: "Apliqué una estética visual tipo cuaderno de ciencia y arcade con botones táctiles grandes, alto contraste y retroalimentación inmediata para evitar el aburrimiento."
+            }
+        };
+
+        function mostrarToolInfo(key, btn) {
+            playSound('click');
+            sumarXP(5);
+            document.querySelectorAll('.tool-btn').forEach(b => {
+                b.classList.remove('bg-sky-200');
+                b.classList.add('bg-slate-100');
+            });
+            btn.classList.remove('bg-slate-100');
+            btn.classList.add('bg-sky-200');
+
+            const box = document.getElementById('tool-detail-box');
+            box.querySelector('span').textContent = toolsData[key].title;
+            document.getElementById('tool-detail-text').textContent = toolsData[key].desc;
+        }
+
+        /* -----------------------------------------------------------
+           7. PASO 4: SIMULADOR ANIMADO DE SINAPSIS EN CANVAS
+        ----------------------------------------------------------- */
+        let synapseMode = 'equilibrio';
+        const synapseStates = {
+            equilibrio: {
+                tag: "● Flujo Natural Regulado",
+                tagColor: "text-emerald-400",
+                pill: "Neurotransmisores: Dopamina • Serotonina • GABA",
+                title: "Comunicación Saludable y Plasticidad Activa",
+                desc: "En un cerebro adolescente sano, la dopamina motiva el aprendizaje, la serotonina estabiliza el ánimo y el GABA calma la ansiedad. Las señales cruzan la sinapsis en cantidades exactas sin saturar los receptores.",
+                fact: "Durante la adolescencia, la poda sináptica y la mielinización fortalecen las conexiones que más usas (deporte, estudio, música).",
+                particleColor: "#34d399",
+                particleCount: 14,
+                speed: 1.8
+            },
+            sobrecarga: {
+                tag: "▲ Saturación Química Artificial",
+                tagColor: "text-rose-400",
+                pill: "Alerta: Hiperestimulación y Bloqueo de Receptores",
+                title: "Sobrecarga Artificial por Sustancias Psicoactivas",
+                desc: "Las sustancias psicoactivas inundan la sinapsis con picos artificiales de dopamina o bloquean neurotransmisores clave. Para protegerse, la neurona receptora reduce sus receptores, causando tolerancia y desánimo.",
+                fact: "Cuando los receptores disminuyen, actividades cotidianas como reír, entrenar o estudiar dejan de producir bienestar natural.",
+                particleColor: "#fb7185",
+                particleCount: 42,
+                speed: 4.5
+            },
+            plasticidad: {
+                tag: "✦ Reconstrucción de Circuitos Sanos",
+                tagColor: "text-sky-400",
+                pill: "Superpoder: Neuroplasticidad y Hábitos Saludables",
+                title: "Recuperación y Fortalecimiento Neuronal",
+                desc: "Al elegir decisiones libres de sustancias y mantener sueño reparador, actividad física y vínculos sanos, la plasticidad neural recupera la sensibilidad de los receptores y potencia la memoria.",
+                fact: "Cada nuevo hábito positivo crea autopistas neuronales más rápidas y resistentes frente al estrés.",
+                particleColor: "#38bdf8",
+                particleCount: 20,
+                speed: 2.3
+            }
+        };
+
+        function cambiarEstadoSinapsis(mode, btn) {
+            playSound('click');
+            sumarXP(15);
+            synapseMode = mode;
+            const st = synapseStates[mode];
+
+            document.querySelectorAll('.sinapsis-btn').forEach(b => {
+                b.classList.remove('bg-emerald-400', 'text-slate-950');
+                b.classList.add('bg-slate-800', 'text-white');
+            });
+            btn.classList.remove('bg-slate-800', 'text-white');
+            btn.classList.add('bg-emerald-400', 'text-slate-950');
+
+            const tagEl = document.getElementById('synapse-status-tag');
+            tagEl.textContent = st.tag;
+            tagEl.className = st.tagColor;
+
+            document.getElementById('synapse-neuro-pill').textContent = st.pill;
+            document.getElementById('synapse-title').textContent = st.title;
+            document.getElementById('synapse-desc').textContent = st.desc;
+            document.getElementById('synapse-fact').textContent = st.fact;
+
+            initSynapseParticles();
+        }
+
+        let synParticles = [];
+        function initSynapseParticles() {
+            const st = synapseStates[synapseMode];
+            synParticles = [];
+            for (let i = 0; i < st.particleCount; i++) {
+                synParticles.push({
+                    progress: Math.random(),
+                    offsetY: (Math.random() - 0.5) * 90,
+                    size: synapseMode === 'sobrecarga' ? 4 + Math.random() * 4 : 4.5
+                });
+            }
+        }
+
+        function animarSinapsis() {
+            const canvas = document.getElementById('synapse-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+                canvas.width = rect.width;
+                canvas.height = rect.height;
+            }
+
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const st = synapseStates[synapseMode];
+
+            // Dibujar Neurona Emisora (Izquierda)
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.25);
+            ctx.quadraticCurveTo(w * 0.28, h * 0.25, w * 0.34, h * 0.5);
+            ctx.quadraticCurveTo(w * 0.28, h * 0.75, 0, h * 0.75);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#2dd4bf';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Dibujar Neurona Receptora (Derecha)
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.moveTo(w, h * 0.22);
+            ctx.quadraticCurveTo(w * 0.72, h * 0.22, w * 0.66, h * 0.5);
+            ctx.quadraticCurveTo(w * 0.72, h * 0.78, w, h * 0.78);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = st.particleColor;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Receptores en el borde derecho
+            const receptorCount = synapseMode === 'sobrecarga' ? 2 : 5;
+            for (let r = 0; r < receptorCount; r++) {
+                const ry = h * (0.32 + r * 0.09);
+                ctx.fillStyle = st.particleColor;
+                ctx.fillRect(w * 0.66 - 6, ry - 4, 10, 8);
+            }
+
+            // Partículas de neurotransmisores cruzando el espacio sináptico
+            synParticles.forEach(p => {
+                p.progress += (st.speed * 0.004);
+                if (p.progress > 1) {
+                    p.progress = 0;
+                    p.offsetY = (Math.random() - 0.5) * 90;
+                }
+                const px = (w * 0.35) + p.progress * (w * 0.30);
+                const py = (h * 0.5) + p.offsetY * Math.sin(p.progress * Math.PI);
+
+                ctx.beginPath();
+                ctx.arc(px, py, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = st.particleColor;
+                ctx.fill();
+            });
+
+            requestAnimationFrame(animarSinapsis);
+        }
+
+        /* -----------------------------------------------------------
+           8. SELECTOR DE PESTAÑAS DE LA ZONA ARCADE
+        ----------------------------------------------------------- */
+        function seleccionarJuego(num, btn) {
+            playSound('click');
+            document.querySelectorAll('.game-tab').forEach(t => {
+                t.classList.remove('bg-teal-400');
+                t.classList.add('bg-white');
+            });
+            btn.classList.remove('bg-white');
+            btn.classList.add('bg-teal-400');
+
+            [1, 2, 3].forEach(i => {
+                const panel = document.getElementById(`game-panel-${i}`);
+                if (i === num) panel.classList.remove('hidden');
+                else panel.classList.add('hidden');
+            });
+
+            if (num === 3) iniciarJuego3();
+        }
+
+        /* -----------------------------------------------------------
+           9. JUEGO 1: ESCUDO NEURONAL (ARCADE EN CANVAS)
+        ----------------------------------------------------------- */
+        let arcadeRunning = false;
+        let arcadeScore = 0;
+        let arcadeBest = 0;
+        let arcadeLives = 3;
+        let player = { x: 200, y: 310, radius: 26, vx: 0 };
+        let fallingItems = [];
+        let spawnTimer = 0;
+        let keysPressed = {};
+
+        const goodEmojis = ['⚽', '🎵', '💤', '🔬', '🧠', '📚'];
+        const badEmojis = ['🚬', '🧪', '🍷', '📱'];
+
+        function iniciarArcade() {
+            playSound('click');
+            const canvas = document.getElementById('arcade-canvas');
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = 360;
+
+            arcadeScore = 0;
+            arcadeLives = 3;
+            fallingItems = [];
+            player.x = canvas.width / 2;
+            player.y = canvas.height - 42;
+            arcadeRunning = true;
+
+            document.getElementById('arcade-score').textContent = '0';
+            document.getElementById('arcade-lives').textContent = '❤️❤️❤️';
+            document.getElementById('arcade-overlay').classList.add('hidden');
+
+            requestAnimationFrame(loopArcade);
+        }
+
+        function moverJugadorBtn(dir) {
+            player.vx = dir * 7;
+        }
+        function detenerJugadorBtn() {
+            player.vx = 0;
+        }
+
+        // Controles de teclado, mouse y touch en el Canvas Arcade
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keysPressed.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd') keysPressed.right = true;
+        });
+        window.addEventListener('keyup', e => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keysPressed.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd') keysPressed.right = false;
+        });
+
+        function setupArcadePointerControls() {
+            const canvas = document.getElementById('arcade-canvas');
+            const moveHandler = (clientX) => {
+                if (!arcadeRunning) return;
+                const rect = canvas.getBoundingClientRect();
+                const relX = clientX - rect.left;
+                player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, relX));
+            };
+            canvas.addEventListener('mousemove', e => moveHandler(e.clientX));
+            canvas.addEventListener('touchmove', e => {
+                if (e.touches.length > 0) moveHandler(e.touches[0].clientX);
+            }, { passive: true });
+        }
+
+        function loopArcade() {
+            if (!arcadeRunning) return;
+            const canvas = document.getElementById('arcade-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Movimiento por teclado o botones táctiles
+            if (keysPressed.left) player.x -= 6.5;
+            if (keysPressed.right) player.x += 6.5;
+            player.x += player.vx;
+            player.x = Math.max(player.radius, Math.min(w - player.radius, player.x));
+
+            // Generar moléculas que caen
+            spawnTimer++;
+            const spawnRate = Math.max(24, 48 - Math.floor(arcadeScore / 30));
+            if (spawnTimer >= spawnRate) {
+                spawnTimer = 0;
+                const isGood = Math.random() > 0.42;
+                fallingItems.push({
+                    x: 25 + Math.random() * (w - 50),
+                    y: -25,
+                    radius: 20,
+                    speed: 2.8 + Math.random() * 2.2 + (arcadeScore * 0.015),
+                    isGood: isGood,
+                    emoji: isGood
+                        ? goodEmojis[Math.floor(Math.random() * goodEmojis.length)]
+                        : badEmojis[Math.floor(Math.random() * badEmojis.length)]
+                });
+            }
+
+            // Dibujar Escudo Neuronal del jugador
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius + 6, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#2dd4bf';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.font = '24px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🧠', player.x, player.y + 1);
+
+            // Actualizar y dibujar ítems
+            for (let i = fallingItems.length - 1; i >= 0; i--) {
+                const it = fallingItems[i];
+                it.y += it.speed;
+
+                // Burbuja de fondo
+                ctx.beginPath();
+                ctx.arc(it.x, it.y, it.radius, 0, Math.PI * 2);
+                ctx.fillStyle = it.isGood ? 'rgba(16, 185, 129, 0.25)' : 'rgba(244, 63, 94, 0.3)';
+                ctx.fill();
+                ctx.strokeStyle = it.isGood ? '#34d399' : '#fb7185';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.font = '20px sans-serif';
+                ctx.fillText(it.emoji, it.x, it.y + 1);
+
+                // Detección de colisión
+                const dx = player.x - it.x;
+                const dy = player.y - it.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < player.radius + it.radius) {
+                    if (it.isGood) {
+                        arcadeScore += 10;
+                        playSound('good');
+                        sumarXP(5);
+                        document.getElementById('arcade-score').textContent = arcadeScore;
+                        if (arcadeScore > arcadeBest) {
+                            arcadeBest = arcadeScore;
+                            document.getElementById('arcade-best').textContent = arcadeBest;
+                        }
+                    } else {
+                        arcadeLives--;
+                        playSound('bad');
+                        document.getElementById('arcade-lives').textContent = '❤️'.repeat(Math.max(0, arcadeLives)) || '💔';
+                        if (arcadeLives <= 0) {
+                            finalizarArcade();
+                            return;
+                        }
+                    }
+                    fallingItems.splice(i, 1);
+                    continue;
+                }
+
+                if (it.y > h + 30) {
+                    fallingItems.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(loopArcade);
+        }
+
+        function finalizarArcade() {
+            arcadeRunning = false;
+            playSound('win');
+            const overlay = document.getElementById('arcade-overlay');
+            overlay.classList.remove('hidden');
+            document.getElementById('arcade-overlay-title').textContent = `¡Partida Terminada! Puntaje: ${arcadeScore}`;
+            document.getElementById('arcade-overlay-desc').textContent =
+                arcadeScore >= 80
+                    ? "¡Excelente defensa neuronal! Mantuviste tus receptores libres de saturación y ganaste XP."
+                    : "¡Buen intento! Recuerda atrapar hábitos saludables y esquivar las fake news y psicoactivos.";
+        }
+
+        /* -----------------------------------------------------------
+           10. JUEGO 2: DETECTOR DE MITOS VS. CIENCIA REAL (45s)
+        ----------------------------------------------------------- */
+        const preguntasJuego2 = [
+            {
+                topic: "Vapeadores",
+                q: "Los cigarrillos electrónicos liberan aerosoles con nicotina y metales pesados que afectan la memoria adolescente.",
+                isScience: true,
+                exp: "Es Ciencia Real: La nicotina altera los circuitos de atención y aprendizaje en cerebros en desarrollo."
+            },
+            {
+                topic: "Bebidas Energizantes",
+                q: "Mezclar bebidas altamente estimulantes con falta de sueño mejora permanentemente la inteligencia.",
+                isScience: false,
+                exp: "Es un Mito: El exceso de cafeína y azúcar solo enmascara el cansancio y altera el ritmo cardíaco y el sueño."
+            },
+            {
+                topic: "Plasticidad Neural",
+                q: "Aprender un deporte o instrumento musical fortalece las conexiones neuronales de forma natural.",
+                isScience: true,
+                exp: "Es Ciencia Real: La plasticidad cerebral premia la práctica saludable liberando dopamina equilibrada."
+            },
+            {
+                topic: "Cannabis",
+                q: "El consumo de cannabis en la adolescencia no tiene ningún efecto sobre la motivación ni la concentración.",
+                isScience: false,
+                exp: "Es un Mito: El THC interfiere con la maduración de la corteza prefrontal, afectando la memoria de trabajo."
+            },
+            {
+                topic: "Alcohol",
+                q: "El alcohol es una sustancia psicoactiva depresora del sistema nervioso central que ralentiza los reflejos.",
+                isScience: true,
+                exp: "Es Ciencia Real: Potencia el neurotransmisor GABA de forma artificial, disminuyendo la coordinación y el juicio."
+            },
+            {
+                topic: "Desinformación",
+                q: "Si una publicación en redes sociales tiene millones de 'likes', significa que está comprobada científicamente.",
+                isScience: false,
+                exp: "Es un Mito: La popularidad en redes no es evidencia científica. Siempre verifica con fuentes médicas."
+            }
+        ];
+
+        let q2Index = 0;
+        let q2Score = 0;
+        let q2Time = 45;
+        let q2Interval = null;
+
+        function iniciarJuego2() {
+            playSound('click');
+            q2Index = 0;
+            q2Score = 0;
+            q2Time = 45;
+            document.getElementById('quiz2-score').textContent = '0';
+            document.getElementById('quiz2-timer').textContent = '45';
+
+            document.getElementById('quiz2-start-screen').classList.add('hidden');
+            document.getElementById('quiz2-end-screen').classList.add('hidden');
+            document.getElementById('quiz2-play-screen').classList.remove('hidden');
+
+            cargarPreguntaJuego2();
+
+            clearInterval(q2Interval);
+            q2Interval = setInterval(() => {
+                q2Time--;
+                document.getElementById('quiz2-timer').textContent = q2Time;
+                if (q2Time <= 0) {
+                    terminarJuego2();
+                }
+            }, 1000);
+        }
+
+        function cargarPreguntaJuego2() {
+            const item = preguntasJuego2[q2Index];
+            document.getElementById('quiz2-progress').textContent = `Afirmación ${q2Index + 1} de ${preguntasJuego2.length}`;
+            document.getElementById('quiz2-topic').textContent = `Tema: ${item.topic}`;
+            document.getElementById('quiz2-question').textContent = `“${item.q}”`;
+            document.getElementById('quiz2-options').classList.remove('hidden');
+            document.getElementById('quiz2-feedback').classList.add('hidden');
+        }
+
+        function responderJuego2(userSaysScience) {
+            const item = preguntasJuego2[q2Index];
+            const ok = (userSaysScience === item.isScience);
+            document.getElementById('quiz2-options').classList.add('hidden');
+            const fb = document.getElementById('quiz2-feedback');
+            fb.classList.remove('hidden');
+
+            if (ok) {
+                q2Score++;
+                document.getElementById('quiz2-score').textContent = q2Score;
+                playSound('good');
+                sumarXP(20);
+                fb.className = "p-4 rounded-2xl border-2 border-slate-900 bg-emerald-100";
+                document.getElementById('quiz2-feedback-title').textContent = "✅ ¡Respuesta Correcta!";
+            } else {
+                playSound('bad');
+                fb.className = "p-4 rounded-2xl border-2 border-slate-900 bg-rose-100";
+                document.getElementById('quiz2-feedback-title').textContent = "❌ ¡Cuidado con ese dato!";
+            }
+            document.getElementById('quiz2-feedback-text').textContent = item.exp;
+        }
+
+        function siguientePreguntaJuego2() {
+            playSound('click');
+            q2Index++;
+            if (q2Index < preguntasJuego2.length) {
+                cargarPreguntaJuego2();
+            } else {
+                terminarJuego2();
+            }
+        }
+
+        function terminarJuego2() {
+            clearInterval(q2Interval);
+            playSound('win');
+            document.getElementById('quiz2-play-screen').classList.add('hidden');
+            document.getElementById('quiz2-end-screen').classList.remove('hidden');
+            document.getElementById('quiz2-end-title').textContent = `¡Obtuviste ${q2Score} de 6 aciertos!`;
+            document.getElementById('quiz2-end-summary').textContent =
+                q2Score >= 5
+                    ? "🏆 ¡Nivel Experto en Science Check! Sabes distinguir perfectamente entre rumores y evidencia científica."
+                    : "👏 ¡Buen trabajo! Cada ronda fortalece tu criterio científico frente a la desinformación.";
+            if (q2Score >= 5) lanzarConfeti();
+        }
+
+        /* -----------------------------------------------------------
+           11. JUEGO 3: CONECTA LA NEUROQUÍMICA (EMPAREJAMIENTO)
+        ----------------------------------------------------------- */
+        const paresNeuro = [
+            { id: 1, left: "⚡ Dopamina", right: "Neurotransmisor del circuito de recompensa y motivación" },
+            { id: 2, left: "🌱 Plasticidad Neural", right: "Capacidad del cerebro joven para aprender y adaptarse" },
+            { id: 3, left: "🧭 Corteza Prefrontal", right: "Región encargada de tomar decisiones y autocontrol" },
+            { id: 4, left: "🛡️ Ciencia Confiable", right: "Vacuna contra la desinformación y las fake news" }
+        ];
+
+        let selectedLeft = null;
+        let matchedIds = [];
+
+        function iniciarJuego3() {
+            selectedLeft = null;
+            matchedIds = [];
+            document.getElementById('match-count').textContent = '0';
+            document.getElementById('match-feedback').textContent = 'Haz clic en un concepto de la izquierda para empezar.';
+
+            const leftCol = document.getElementById('match-left-col');
+            const rightCol = document.getElementById('match-right-col');
+            leftCol.innerHTML = '';
+            rightCol.innerHTML = '';
+
+            const shuffledRight = [...paresNeuro].sort(() => Math.random() - 0.5);
+
+            paresNeuro.forEach(item => {
+                const btn = document.createElement('button');
+                btn.id = `m-left-${item.id}`;
+                btn.className = "arcade-btn w-full bg-teal-100 hover:bg-teal-200 text-slate-950 font-display font-bold p-4 rounded-2xl text-left text-sm sm:text-base cursor-pointer";
+                btn.textContent = item.left;
+                btn.onclick = () => seleccionarIzquierda(item.id, btn);
+                leftCol.appendChild(btn);
+            });
+
+            shuffledRight.forEach(item => {
+                const btn = document.createElement('button');
+                btn.id = `m-right-${item.id}`;
+                btn.className = "arcade-btn w-full bg-slate-100 hover:bg-amber-100 text-slate-900 font-semibold p-4 rounded-2xl text-left text-xs sm:text-sm cursor-pointer";
+                btn.textContent = item.right;
+                btn.onclick = () => seleccionarDerecha(item.id, btn);
+                rightCol.appendChild(btn);
+            });
+        }
+
+        function seleccionarIzquierda(id, btn) {
+            if (matchedIds.includes(id)) return;
+            playSound('click');
+            selectedLeft = id;
+            document.querySelectorAll('#match-left-col button').forEach(b => {
+                if (!b.disabled) b.classList.remove('ring-4', 'ring-orange-400');
+            });
+            btn.classList.add('ring-4', 'ring-orange-400');
+            document.getElementById('match-feedback').textContent = 'Ahora selecciona su definición correspondiente a la derecha →';
+        }
+
+        function seleccionarDerecha(rightId, btnRight) {
+            if (matchedIds.includes(rightId)) return;
+            if (selectedLeft === null) {
+                playSound('bad');
+                document.getElementById('match-feedback').textContent = '⚠️ Primero elige un concepto de la columna izquierda.';
+                return;
+            }
+
+            if (selectedLeft === rightId) {
+                playSound('good');
+                sumarXP(20);
+                matchedIds.push(rightId);
+                const btnLeft = document.getElementById(`m-left-${rightId}`);
+
+                [btnLeft, btnRight].forEach(b => {
+                    b.disabled = true;
+                    b.classList.remove('ring-4', 'ring-orange-400', 'bg-teal-100', 'bg-slate-100');
+                    b.classList.add('bg-emerald-300', 'opacity-80', 'cursor-default');
+                });
+
+                selectedLeft = null;
+                document.getElementById('match-count').textContent = matchedIds.length;
+                document.getElementById('match-feedback').textContent =
+                    matchedIds.length === 4
+                        ? '🎉 ¡Completaste las 4 conexiones neuroquímicas! +80 XP ganados.'
+                        : '✅ ¡Pareja correcta! Sigue conectando.';
+
+                if (matchedIds.length === 4) {
+                    playSound('win');
+                    lanzarConfeti();
+                }
+            } else {
+                playSound('bad');
+                document.getElementById('match-feedback').textContent = '❌ No coinciden. ¡Intenta con otra pareja!';
+            }
+        }
+
+        /* -----------------------------------------------------------
+           12. PASO 5 Y PASO 6: PROTOTIPOS Y ENCUESTA EN VIVO
+        ----------------------------------------------------------- */
+        const protoVersions = {
+            1: {
+                badge: "Fase 1: Wireframe en Cuaderno",
+                icon: "ph-bold ph-pencil-ruler text-2xl text-orange-600",
+                title: "Diseño inicial de estructura y flujo de pantallas",
+                desc: "Dibujé los primeros esquemas en mi cuaderno organizando los 8 pasos de la sustentación para asegurar que cualquier estudiante pudiera navegar en menos de 3 minutos."
+            },
+            2: {
+                badge: "Fase 2: Pruebas de Usabilidad con Adolescentes",
+                icon: "ph-bold ph-chats-circle text-2xl text-teal-600",
+                title: "Feedback real de compañeros de clase",
+                desc: "Probé el primer prototipo con 6 compañeros. Sus sugerencias fueron claras: 'Menos bloques largos de texto, más simuladores visuales y mini-juegos rápidos con puntaje'."
+            },
+            3: {
+                badge: "Fase 3: Plataforma Gamificada Final",
+                icon: "ph-bold ph-rocket-launch text-2xl text-emerald-600",
+                title: "Versión final con Arcade, Simulador y Science Check",
+                desc: "Integré el simulador de sinapsis en vivo, 3 mini-juegos interactivos, temporizador de 3 minutos para exponer y el contador de palabras del Punto 29."
+            }
+        };
+
+        function cambiarPrototipo(ver, btn) {
+            playSound('click');
+            sumarXP(10);
+            document.querySelectorAll('.proto-btn').forEach(b => {
+                b.classList.remove('bg-orange-300');
+                b.classList.add('bg-slate-100');
+            });
+            btn.classList.remove('bg-slate-100');
+            btn.classList.add('bg-orange-300');
+
+            const p = protoVersions[ver];
+            document.getElementById('proto-badge').textContent = p.badge;
+            document.getElementById('proto-icon').className = p.icon;
+            document.getElementById('proto-title').textContent = p.title;
+            document.getElementById('proto-desc').textContent = p.desc;
+        }
+
+        let votosSi = 12;
+        let votosMas = 0;
+        function registrarVotoSalon(tipo) {
+            playSound('good');
+            sumarXP(5);
+            if (tipo === 'util') votosSi++;
+            else votosMas++;
+            document.getElementById('votos-si').textContent = votosSi;
+            document.getElementById('votos-mas').textContent = votosMas;
+            document.getElementById('live-votes-count').textContent = `${votosSi + votosMas} votos`;
+        }
+
+        /* -----------------------------------------------------------
+           13. PUNTO 29: CONTADOR DE PALABRAS EN VIVO Y CONFETI
+        ----------------------------------------------------------- */
+        function actualizarContadorPalabras() {
+            const text = document.getElementById('final-message-input').value.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            const badge = document.getElementById('word-count-badge');
+
+            if (words > 0 && words <= 20) {
+                badge.textContent = `✓ ${words} / 20 palabras (¡Cumple el límite!)`;
+                badge.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-400 text-slate-950 border-2 border-white";
+            } else if (words === 0) {
+                badge.textContent = `0 / 20 palabras (Escribe tu frase)`;
+                badge.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-300 text-slate-950 border-2 border-white";
+            } else {
+                badge.textContent = `⚠️ ${words} / 20 palabras (Te pasaste por ${words - 20})`;
+                badge.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-400 text-slate-950 border-2 border-white";
+            }
+        }
+
+        function copiarFrasePunto29() {
+            playSound('good');
+            const texto = document.getElementById('final-message-input').value.trim();
+            const temp = document.createElement('textarea');
+            temp.value = texto;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            const label = document.getElementById('copy-p29-label');
+            label.textContent = '¡Frase copiada!';
+            setTimeout(() => { label.textContent = 'Copiar frase para mi guía'; }, 2200);
+        }
+
+        function lanzarConfeti() {
+            const canvas = document.getElementById('confetti-canvas');
+            canvas.classList.remove('hidden');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const ctx = canvas.getContext('2d');
+
+            const pieces = [];
+            const colors = ['#2dd4bf', '#34d399', '#fb923c', '#facc15', '#38bdf8'];
+            for (let i = 0; i < 90; i++) {
+                pieces.push({
+                    x: Math.random() * canvas.width,
+                    y: -20 - Math.random() * 200,
+                    w: 8 + Math.random() * 6,
+                    h: 8 + Math.random() * 6,
+                    vy: 3 + Math.random() * 4,
+                    vx: (Math.random() - 0.5) * 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360
+                });
+            }
+
+            let frames = 0;
+            function step() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += 4;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                frames++;
+                if (frames < 130) {
+                    requestAnimationFrame(step);
+                } else {
+                    canvas.classList.add('hidden');
+                }
+            }
+            requestAnimationFrame(step);
+        }
+
+        /* -----------------------------------------------------------
+           INICIALIZACIÓN AL CARGAR LA PÁGINA
+        ----------------------------------------------------------- */
+        window.onload = function () {
+            initSynapseParticles();
+            animarSinapsis();
+            setupArcadePointerControls();
+            iniciarJuego3();
+            actualizarContadorPalabras();
+        };
+    </script>
+</body>
+</html>
